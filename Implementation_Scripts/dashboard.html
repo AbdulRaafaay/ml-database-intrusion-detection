@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database IDS System - Control Panel</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            transition: all 0.3s ease;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .card-shadow {
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .phase-card {
+            border-left: 4px solid #667eea;
+        }
+        
+        .phase-card.completed {
+            border-left-color: #10b981;
+            background-color: #f0fdf4;
+        }
+        
+        .phase-card.running {
+            border-left-color: #f59e0b;
+            background-color: #fffbf0;
+        }
+        
+        .phase-card.failed {
+            border-left-color: #ef4444;
+            background-color: #fef2f2;
+        }
+        
+        .log-container {
+            background: #1f2937;
+            color: #10b981;
+            font-family: 'Courier New', monospace;
+            overflow-y: auto;
+            max-height: 400px;
+            padding: 1rem;
+            border-radius: 0.5rem;
+        }
+        
+        .log-line {
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .metric-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            text-align: center;
+        }
+        
+        .metric-value {
+            font-size: 2rem;
+            font-weight: bold;
+            margin: 0.5rem 0;
+        }
+        
+        .metric-label {
+            font-size: 0.875rem;
+            opacity: 0.9;
+        }
+        
+        .pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        
+        .status-pending {
+            background-color: #e5e7eb;
+            color: #374151;
+        }
+        
+        .status-running {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        
+        .status-completed {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        
+        .status-failed {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 1rem;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+        }
+        
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .results-table th {
+            background: #f3f4f6;
+            padding: 0.75rem;
+            text-align: left;
+            font-weight: 600;
+            color: #374151;
+            border-bottom: 2px solid #e5e7eb;
+        }
+        
+        .results-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .results-table tr:hover {
+            background: #f9fafb;
+        }
+        
+        .success-badge {
+            background: #d1fae5;
+            color: #065f46;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+        }
+        
+        .alert-badge {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <div class="gradient-bg text-white py-8 card-shadow">
+            <div class="container mx-auto px-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-4xl font-bold">Database IDS System</h1>
+                        <p class="text-blue-100 mt-2">Intrusion Detection Using TSASM Clustering</p>
+                    </div>
+                    <i class="fas fa-shield-alt text-5xl opacity-20"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="container mx-auto px-4 py-8">
+            <!-- Control Panel -->
+            <div class="bg-white rounded-lg card-shadow p-6 mb-8">
+                <h2 class="text-2xl font-bold mb-4">Control Panel</h2>
+                <div class="flex gap-4">
+                    <button id="startBtn" class="btn-primary" onclick="startExecution()">
+                        <i class="fas fa-play mr-2"></i> Start All Phases
+                    </button>
+                    <button id="resetBtn" class="btn-primary" style="background: #6b7280;" onclick="resetSystem()">
+                        <i class="fas fa-redo mr-2"></i> Reset
+                    </button>
+                </div>
+                <div id="statusAlert" class="mt-4 hidden"></div>
+            </div>
+
+            <!-- Query Detection Section -->
+            <div class="bg-white rounded-lg card-shadow p-6 mb-8">
+                <h2 class="text-2xl font-bold mb-4">
+                    <i class="fas fa-magnifying-glass mr-2"></i> Query Detection
+                </h2>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="lg:col-span-2">
+                        <label class="block text-sm font-semibold mb-2">SQL Query</label>
+                        <textarea id="queryInput" placeholder="Enter your SQL query here..." class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" rows="4"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">User Role ID</label>
+                        <select id="roleSelect" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 mb-4">
+                            <option value="1">Role 1</option>
+                            <option value="2">Role 2</option>
+                            <option value="3">Role 3</option>
+                            <option value="4">Role 4</option>
+                            <option value="5">Role 5</option>
+                            <option value="6">Role 6</option>
+                            <option value="7">Role 7</option>
+                            <option value="8">Role 8</option>
+                            <option value="9">Role 9</option>
+                        </select>
+                        <button id="detectBtn" class="btn-primary w-full" onclick="detectQuery()">
+                            <i class="fas fa-shield-alt mr-2"></i> Detect
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Detection Result -->
+                <div id="detectionResult" class="mt-6 hidden">
+                    <div id="resultBox" class="p-4 rounded-lg mb-4"></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="font-semibold mb-2">Query Analysis</h4>
+                            <div class="bg-gray-50 p-3 rounded border border-gray-200 text-sm">
+                                <p><strong>Submitted:</strong> <code id="submittedQuery" class="text-gray-700"></code></p>
+                                <p class="mt-2"><strong>Role:</strong> <span id="resultRole"></span></p>
+                                <p class="mt-2"><strong>Status:</strong> <span id="resultStatus"></span></p>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold mb-2">N-Quiplet Vector</h4>
+                            <div class="bg-gray-50 p-3 rounded border border-gray-200 text-sm overflow-x-auto">
+                                <p id="nquipletVector" class="font-mono text-xs"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Phases -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div id="phasesContainer"></div>
+            </div>
+
+            <!-- Logs Section -->
+            <div class="bg-white rounded-lg card-shadow p-6 mb-8">
+                <h2 class="text-2xl font-bold mb-4">
+                    <i class="fas fa-terminal mr-2"></i> Execution Logs
+                </h2>
+                <div class="log-container" id="logsContainer">
+                    <div class="log-line text-gray-400">Waiting for execution...</div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultsSection" class="hidden">
+                <!-- Metrics -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+                    <div class="metric-box">
+                        <div class="metric-label">Accuracy</div>
+                        <div class="metric-value" id="accuracyValue">-</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Precision</div>
+                        <div class="metric-value" id="precisionValue">-</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Recall</div>
+                        <div class="metric-value" id="recallValue">-</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">False Positive Rate</div>
+                        <div class="metric-value" id="fpRateValue">-</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">False Negative Rate</div>
+                        <div class="metric-value" id="fnRateValue">-</div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-white rounded-lg card-shadow p-6">
+                        <h3 class="text-xl font-bold mb-4">Confusion Matrix</h3>
+                        <div class="chart-container">
+                            <canvas id="confusionChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg card-shadow p-6">
+                        <h3 class="text-xl font-bold mb-4">Detection Results Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="distributionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Evaluation Table -->
+                <div class="bg-white rounded-lg card-shadow p-6 mb-8">
+                    <h3 class="text-xl font-bold mb-4">Detailed Evaluation Results</h3>
+                    <div class="table-container">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>Metric</th>
+                                    <th>Value</th>
+                                    <th>Description</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>True Positives</strong></td>
+                                    <td><span class="success-badge" id="tpValue">-</span></td>
+                                    <td>Correctly identified malicious queries</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>True Negatives</strong></td>
+                                    <td><span class="success-badge" id="tnValue">-</span></td>
+                                    <td>Correctly identified normal queries</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>False Positives</strong></td>
+                                    <td><span class="alert-badge" id="fpValue">-</span></td>
+                                    <td>Normal queries incorrectly marked as malicious</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>False Negatives</strong></td>
+                                    <td><span class="alert-badge" id="fnValue">-</span></td>
+                                    <td>Malicious queries incorrectly marked as normal</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Total Normal Queries</strong></td>
+                                    <td><strong id="totalNormalValue">-</strong></td>
+                                    <td>Number of normal queries tested</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Total Malicious Queries</strong></td>
+                                    <td><strong id="totalMaliciousValue">-</strong></td>
+                                    <td>Number of malicious queries tested</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let confusionChart = null;
+        let distributionChart = null;
+        let pollInterval = null;
+
+        async function startExecution() {
+            document.getElementById('startBtn').disabled = true;
+            const response = await fetch('/api/start', { method: 'POST' });
+            const data = await response.json();
+            
+            if (response.ok) {
+                startPolling();
+            } else {
+                alert('Error: ' + data.error);
+                document.getElementById('startBtn').disabled = false;
+            }
+        }
+
+        async function resetSystem() {
+            await fetch('/api/reset', { method: 'POST' });
+            location.reload();
+        }
+
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(updateStatus, 500);
+            updateStatus();
+        }
+
+        async function updateStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const state = await response.json();
+                
+                // Update phases
+                updatePhases(state.phases);
+                
+                // Update logs
+                updateLogs(state.logs);
+                
+                // Update results if available
+                if (state.results && Object.keys(state.results).length > 0) {
+                    updateResults(state.results);
+                    document.getElementById('resultsSection').classList.remove('hidden');
+                }
+                
+                // Update button state
+                if (state.phase_status !== 'running') {
+                    document.getElementById('startBtn').disabled = false;
+                    if (pollInterval) clearInterval(pollInterval);
+                }
+                
+                // Show error if any
+                if (state.error) {
+                    showAlert('error', 'Error: ' + state.error);
+                }
+            } catch (error) {
+                console.error('Error updating status:', error);
+            }
+        }
+
+        function updatePhases(phases) {
+            const container = document.getElementById('phasesContainer');
+            container.innerHTML = phases.map((phase, idx) => `
+                <div class="phase-card ${phase.status}" style="padding: 1.5rem; border-radius: 0.5rem; background: white;">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-lg font-bold">${phase.name}</h3>
+                        </div>
+                        <span class="status-badge status-${phase.status}">${phase.status.toUpperCase()}</span>
+                    </div>
+                    ${phase.status === 'running' ? '<div class="mt-3 h-1 bg-blue-200 rounded-full overflow-hidden"><div class="h-full bg-blue-500 pulse" style="width: 100%;"></div></div>' : ''}
+                </div>
+            `).join('');
+        }
+
+        function updateLogs(logs) {
+            const container = document.getElementById('logsContainer');
+            container.innerHTML = logs.map(log => `
+                <div class="log-line">${escapeHtml(log)}</div>
+            `).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function updateResults(results) {
+            if (results.evaluation) {
+                const eval = results.evaluation;
+                document.getElementById('accuracyValue').textContent = eval.accuracy + '%';
+                document.getElementById('precisionValue').textContent = eval.precision + '%';
+                document.getElementById('recallValue').textContent = eval.recall + '%';
+                document.getElementById('fpRateValue').textContent = eval.fp_rate + '%';
+                document.getElementById('fnRateValue').textContent = eval.fn_rate + '%';
+                
+                document.getElementById('tpValue').textContent = eval.true_positives;
+                document.getElementById('tnValue').textContent = eval.true_negatives;
+                document.getElementById('fpValue').textContent = eval.false_positives;
+                document.getElementById('fnValue').textContent = eval.false_negatives;
+                document.getElementById('totalNormalValue').textContent = eval.total_normal;
+                document.getElementById('totalMaliciousValue').textContent = eval.total_malicious;
+                
+                updateCharts(eval);
+            }
+        }
+
+        function updateCharts(eval) {
+            // Confusion Matrix
+            const confusionCtx = document.getElementById('confusionChart').getContext('2d');
+            if (confusionChart) confusionChart.destroy();
+            confusionChart = new Chart(confusionCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['True Positives', 'True Negatives', 'False Positives', 'False Negatives'],
+                    datasets: [{
+                        label: 'Count',
+                        data: [eval.true_positives, eval.true_negatives, eval.false_positives, eval.false_negatives],
+                        backgroundColor: ['#10b981', '#3b82f6', '#ef4444', '#f59e0b']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+
+            // Distribution Chart
+            const distributionCtx = document.getElementById('distributionChart').getContext('2d');
+            if (distributionChart) distributionChart.destroy();
+            distributionChart = new Chart(distributionCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Correct (TP + TN)', 'Incorrect (FP + FN)'],
+                    datasets: [{
+                        data: [
+                            eval.true_positives + eval.true_negatives,
+                            eval.false_positives + eval.false_negatives
+                        ],
+                        backgroundColor: ['#10b981', '#ef4444']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+        }
+
+        function showAlert(type, message) {
+            const alert = document.getElementById('statusAlert');
+            alert.className = `mt-4 p-4 rounded-lg ${type === 'error' ? 'bg-red-100 text-red-800 border border-red-400' : 'bg-green-100 text-green-800 border border-green-400'}`;
+            alert.textContent = message;
+            alert.classList.remove('hidden');
+        }
+
+        function escapeHtml(text) {
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        async function detectQuery() {
+            const query = document.getElementById('queryInput').value.trim();
+            const roleId = document.getElementById('roleSelect').value;
+            
+            if (!query) {
+                showAlert('error', 'Please enter a SQL query');
+                return;
+            }
+            
+            document.getElementById('detectBtn').disabled = true;
+            
+            try {
+                const response = await fetch('/api/detect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, role_id: roleId })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    showAlert('error', data.error || 'Detection failed');
+                    document.getElementById('detectBtn').disabled = false;
+                    return;
+                }
+                
+                // Display results
+                const resultBox = document.getElementById('resultBox');
+                const isMalicious = data.is_malicious;
+                const resultColor = isMalicious ? 'bg-red-100 border-red-300' : 'bg-green-100 border-green-300';
+                const textColor = isMalicious ? 'text-red-800' : 'text-green-800';
+                const iconClass = isMalicious ? 'fa-exclamation-triangle text-red-600' : 'fa-check-circle text-green-600';
+                
+                resultBox.className = `${resultColor} border ${textColor} p-4 rounded-lg`;
+                resultBox.innerHTML = `<i class="fas ${iconClass} mr-2"></i><strong>${data.result}</strong>`;
+                
+                document.getElementById('submittedQuery').textContent = escapeHtml(data.query);
+                document.getElementById('resultRole').textContent = `Role ${data.role_id}`;
+                document.getElementById('resultStatus').innerHTML = `<span class="${isMalicious ? 'alert-badge' : 'success-badge'}">${data.result}</span>`;
+                document.getElementById('nquipletVector').textContent = '[' + data.n_quiplet.map(v => v.toFixed(3)).join(', ') + ']';
+                
+                document.getElementById('detectionResult').classList.remove('hidden');
+            } catch (error) {
+                showAlert('error', 'Error: ' + error.message);
+            }
+            
+            document.getElementById('detectBtn').disabled = false;
+        }
+
+        // Initial update
+        updateStatus();
+    </script>
+</body>
+</html>
